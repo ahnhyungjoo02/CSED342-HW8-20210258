@@ -58,7 +58,11 @@ class CausalSelfAttention(nn.Module):
         # Compute scaled dot-product scores, mask future positions before
         # softmax, apply attention dropout, and aggregate the Value vectors.
         # Output: out (same shape as v). Do not use prebuilt attention.
-        raise NotImplementedError("TODO 2a: masked multi-head attention")
+        scores = (q @ k.transpose(-2, -1)) / (self.head_dim ** 0.5)
+        scores = scores.masked_fill(~mask, float('-inf'))
+        weights = torch.softmax(scores, dim = -1)
+        weights = self.attn_dropout(weights)
+        out = weights @ v
         # END_YOUR_CODE: 2a
         out = out.transpose(1, 2).reshape(batch_size, length, embedding_size)
         return self.resid_dropout(self.c_proj(out))
@@ -90,7 +94,9 @@ class Block(nn.Module):
         # Inputs: x, self.attn, self.mlp, self.ln_1, self.ln_2.
         # Perform Add & Norm after attention, then after FeedForward.
         # Output: return updated embeddings (same shape as x).
-        raise NotImplementedError("TODO 2b: Transformer block")
+        x = self.ln_1(x+self.attn(x))
+        x = self.ln_2(x+self.mlp(x))
+        return x
         # END_YOUR_CODE: 2b
 
 
@@ -131,7 +137,12 @@ class GPT(nn.Module):
         # Combine the embeddings, apply dropout, pass through the blocks,
         # and obtain the raw vocabulary scores using the final linear layer.
         # Output: return logits (B, T, V); do not apply softmax here.
-        raise NotImplementedError("TODO 2c: GPT forward")
+        x = token_embeddings + position_embeddings
+        x = self.drop(x)
+        for block in self.blocks:
+            x = block(x)
+        logits = self.lm_head(x)
+        return logits
         # END_YOUR_CODE: 2c
 
     def num_parameters(self):
@@ -149,7 +160,7 @@ def causal_lm_loss(logits, targets):
     # Inputs: scores, correct_tokens (already aligned).
     # Output: return the mean cross-entropy loss as a scalar tensor.
     # You may use F.cross_entropy.
-    raise NotImplementedError("TODO 2d: next-token loss")
+    return F.cross_entropy(scores, correct_tokens)
     # END_YOUR_CODE: 2d
 
 
@@ -193,7 +204,10 @@ def generate(model, idx, max_new_tokens, temperature=0.0, top_k=None, generator=
             # Predict the next token from the last position of context,
             # choose it with the helper, and append it to the full idx.
             # Output: update idx by adding one token per sequence.
-            raise NotImplementedError("TODO 2e: text generation")
+            logits = model(context)
+            scores = logits[:, -1, :] # 마지막 토큰 위치의 logit 뽑아내기
+            next_token = select_next_token(scores, temperature, top_k, generator)
+            idx = torch.cat((idx, next_token), dim = 1)
             # END_YOUR_CODE: 2e
         return idx
     finally:
