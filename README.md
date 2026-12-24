@@ -140,17 +140,20 @@ Keep the optional model within 5M parameters and use the same dataset and evalua
 | E · 4 heads, Pre-LN, dropout 0.1 | 6.9045 | 4,902,912 |
 | F · 4 heads, Post-LN, dropout 0.0 | 7.4220 | 4,902,400 |
 | G · 8 heads, Pre-LN, dropout 0.0 | 6.1280 | 4,902,912 |
+| H · 4 heads, Pre-LN, dropout 0.0 | 6.1242 | 4,902,912 |
 
 I reused the Problem 2 result for A and trained B–H in one Slurm job (141390). I organized the presets and results into separate commits after the run. Each configuration used seed 2026 and 5,000 steps. Pre-LN includes a final LayerNorm.
 
 To reproduce a row, set `id` to its letter and choose a fresh output directory. Use the Problem 2 commands above for the original baseline.
 
 ```bash
-id=G
+id=H
 out="runs/day1-repro-$id"
 HW8_EXPERIMENT="$id" python train.py --module model_refined --seed 2026 --out "$out" --device auto
 python evaluate.py --module model_refined --checkpoint "$out/best.pt" --split val
 ```
+
+H had the lowest validation PPL, a 25.47% reduction from A. Pre-LN and removing dropout each lowered PPL in all four matched comparisons. H beat G by just 0.0038 PPL with one seed, so the advantage of four heads remains uncertain.
 
 Add rows as needed if you attempt this problem; otherwise, you may omit this table. Make a separate, meaningful commit for each improvement or experiment, and push your changes to GitHub as you work.
 

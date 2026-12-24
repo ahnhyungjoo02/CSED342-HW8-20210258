@@ -1,4 +1,4 @@
-"""Day 1 presets for Problem 3. Example: HW8_EXPERIMENT=A python train.py --module model_refined --out runs/A"""
+"""Day 1 presets for Problem 3. Example: HW8_EXPERIMENT=C python train.py --module model_refined --out runs/C"""
 import os
 from dataclasses import dataclass, field
 
@@ -12,13 +12,14 @@ DAY1 = {
     "E": (4, "pre",  0.1),
     "F": (4, "post", 0.0),
     "G": (8, "pre",  0.0),
+    "H": (4, "pre",  0.0),
 }
 
 
 def _preset():
     name = os.getenv("HW8_EXPERIMENT", "A").strip().upper()
     if name not in DAY1:
-        raise ValueError(f"Unknown HW8_EXPERIMENT={name!r}. Available presets: A, B, C, D, E, F, G.")
+        raise ValueError(f"Unknown HW8_EXPERIMENT={name!r}. Choose A through H.")
     return DAY1[name]
 
 
