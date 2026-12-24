@@ -136,13 +136,14 @@ Keep the optional model within 5M parameters and use the same dataset and evalua
 | A (Problem 2 baseline) · 8 heads, Post-LN, dropout 0.1 | 8.2168 | 4,902,400 |
 | B · 4 heads, Post-LN, dropout 0.1 | 8.1334 | 4,902,400 |
 | C · 8 heads, Pre-LN, dropout 0.1 | 6.8578 | 4,902,912 |
+| D · 8 heads, Post-LN, dropout 0.0 | 7.5180 | 4,902,400 |
 
 I reused the Problem 2 result for A and trained B–H in one Slurm job (141390). I organized the presets and results into separate commits after the run. Each configuration used seed 2026 and 5,000 steps. Pre-LN includes a final LayerNorm.
 
 To reproduce a row, set `id` to its letter and choose a fresh output directory. Use the Problem 2 commands above for the original baseline.
 
 ```bash
-id=C
+id=D
 out="runs/day1-repro-$id"
 HW8_EXPERIMENT="$id" python train.py --module model_refined --seed 2026 --out "$out" --device auto
 python evaluate.py --module model_refined --checkpoint "$out/best.pt" --split val
