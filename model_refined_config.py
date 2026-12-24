@@ -9,13 +9,14 @@ DAY1 = {
     "B": (4, "post", 0.1),
     "C": (8, "pre",  0.1),
     "D": (8, "post", 0.0),
+    "E": (4, "pre",  0.1),
 }
 
 
 def _preset():
     name = os.getenv("HW8_EXPERIMENT", "A").strip().upper()
     if name not in DAY1:
-        raise ValueError(f"Unknown HW8_EXPERIMENT={name!r}. Available presets: A, B, C, D.")
+        raise ValueError(f"Unknown HW8_EXPERIMENT={name!r}. Available presets: A, B, C, D, E.")
     return DAY1[name]
 
 
