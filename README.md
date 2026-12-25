@@ -145,12 +145,9 @@ For Problem 3, use `model_refined.py` to implement your improved model and `mode
 
 Keep your completed Problem 2 implementation in `model.py` unchanged so that you can compare it with your improved model.
 
-```bash
-python train.py --module model_refined --out runs/refinement --device auto
-python evaluate.py --module model_refined --checkpoint runs/refinement/best.pt --split val
-```
-
 Keep the optional model within 5M parameters and use the same dataset and evaluation procedure, including the fixed BPE tokenizer with vocabulary size 512 and context length 128. If you attempt Problem 3, briefly explain each method you tried, why you chose it, and what the results show. Compare measured validation PPL and parameter counts with the baseline model (Problem 2), and cite any resources used. Optional results do not replace the required result table.
+
+**Evaluation:** Up to 20 additional points will be awarded based on a qualitative assessment of your work, considering the improvement in validation PPL, the variety and depth of the methods attempted, the quality of implementation, and the explanation and analysis of results. A lower PPL alone does not guarantee full credit. Meaningful attempts that do not improve PPL will also be considered.
 
 | Method / change (optional) | Validation PPL ↓ | Parameters |
 | :--- | ---: | ---: |
@@ -173,7 +170,25 @@ All results were obtained using seed 2026 and 5,000 training steps.
 Detailed experimental analysis and multi-seed evaluation are provided
 in the [final report](report/final_report.pdf).
 
-**Evaluation:** Up to 20 additional points will be awarded based on a qualitative assessment of your work, considering the improvement in validation PPL, the variety and depth of the methods attempted, the quality of implementation, and the explanation and analysis of results. A lower PPL alone does not guarantee full credit. Meaningful attempts that do not improve PPL will also be considered.
+To reproduce the final improved model (H6):
+
+```bash
+HW8_EXPERIMENT=H3 python train.py \
+    --module model_refined \
+    --config configs/wsd.json \
+    --out runs/repro-H6 \
+    --seed 2026 \
+    --device auto
+```
+
+To evaluate the submitted H6 checkpoint:
+
+```bash
+python evaluate.py \
+    --module model_refined \
+    --checkpoint runs/day2-H6/best.pt \
+    --split val
+```
 
 ## 5. Submit
 
