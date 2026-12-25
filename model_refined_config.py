@@ -1,4 +1,4 @@
-"""Problem 3 presets. Example: HW8_EXPERIMENT=H1 python train.py --module model_refined --out runs/H1"""
+"""Problem 3 presets. Example: HW8_EXPERIMENT=H2 python train.py --module model_refined --out runs/H2"""
 import os
 from dataclasses import dataclass
 
@@ -15,10 +15,11 @@ DAY1 = {
     "H": (4, "pre",  0.0),
 }
 
-# H1 keeps H's architecture and dropout, changing only the position encoding.
-PRESETS = {name: (*values, "learned") for name, values in DAY1.items()}
-PRESETS["H1"] = (*DAY1["H"], "sinusoidal")
-PRESETS["H1S"] = (*DAY1["H"], "sinusoidal_scaled")
+# Extend the Day 1 settings with the position encoding and FFN activation.
+PRESETS = {name: (*values, "learned", "gelu") for name, values in DAY1.items()}
+PRESETS["H1"] = (*DAY1["H"], "sinusoidal", "gelu")
+PRESETS["H1S"] = (*DAY1["H"], "sinusoidal_scaled", "gelu")
+PRESETS["H2"] = (*DAY1["H"], "learned", "swiglu")
 
 
 def _preset():
@@ -39,12 +40,13 @@ class GPTConfig:
     dropout: float | None = None
     norm_type: str | None = None
     position_type: str | None = None
+    activation: str | None = None
 
     def __post_init__(self):
-        # Day 1 checkpoints specify all three original fields but omit position_type.
-        position = "learned"
+        # Older checkpoints supply heads, norm and dropout but may omit newer fields.
+        position, activation = "learned", "gelu"
         if None in (self.n_head, self.norm_type, self.dropout):
-            heads, norm, dropout, position = _preset()
+            heads, norm, dropout, position, activation = _preset()
             if self.n_head is None:
                 self.n_head = heads
             if self.norm_type is None:
@@ -53,6 +55,8 @@ class GPTConfig:
                 self.dropout = dropout
         if self.position_type is None:
             self.position_type = position
+        if self.activation is None:
+            self.activation = activation
 
         if min(self.block_size, self.n_layer, self.n_head, self.n_embd) < 1 or self.n_embd % self.n_head:
             raise ValueError("Invalid model dimensions.")
@@ -62,3 +66,5 @@ class GPTConfig:
             raise ValueError("norm_type must be 'pre' or 'post'.")
         if self.position_type not in ("learned", "sinusoidal", "sinusoidal_scaled"):
             raise ValueError(f"Unknown position_type={self.position_type!r}.")
+        if self.activation not in ("gelu", "swiglu"):
+            raise ValueError(f"Unknown activation={self.activation!r}.")

@@ -1,4 +1,4 @@
-"""Problem 3: compare attention heads, LayerNorm placement, dropout and position encodings."""
+"""Problem 3: compare attention, normalization, dropout, position encodings and FFNs."""
 import math
 import torch
 from torch import nn
@@ -71,6 +71,23 @@ class MLP(nn.Module):
         return self.dropout(self.c_proj(self.gelu(self.c_fc(x))))
 
 
+class SwiGLU(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        d = config.n_embd
+        # Three projections instead of two: 3 * d * hidden_dim ~= 2 * d * (4 * d).
+        hidden_dim = 8 * d // 3
+        self.gate_proj = nn.Linear(d, hidden_dim)
+        self.up_proj = nn.Linear(d, hidden_dim)
+        self.c_proj = nn.Linear(hidden_dim, d)
+        self.dropout = nn.Dropout(config.dropout)
+
+    def forward(self, x):
+        gate = F.silu(self.gate_proj(x))
+        value = self.up_proj(x)
+        return self.dropout(self.c_proj(gate * value))
+
+
 class Block(nn.Module):
     def __init__(self, config):
         super().__init__()
@@ -78,7 +95,7 @@ class Block(nn.Module):
         self.ln_1 = nn.LayerNorm(config.n_embd, eps=1e-5)
         self.attn = CausalSelfAttention(config)
         self.ln_2 = nn.LayerNorm(config.n_embd, eps=1e-5)
-        self.mlp = MLP(config)
+        self.mlp = SwiGLU(config) if config.activation == "swiglu" else MLP(config)
 
     def forward(self, x):
         if self.pre_norm:
