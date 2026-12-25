@@ -1,4 +1,4 @@
-"""Problem 3: compare attention heads, LayerNorm placement and dropout."""
+"""Problem 3: compare attention heads, LayerNorm placement, dropout and position encodings."""
 import math
 import torch
 from torch import nn
@@ -86,12 +86,32 @@ class Block(nn.Module):
         return self.ln_2(x + self.mlp(x))
 
 
+class SinusoidalPositionEncoding(nn.Module):
+    """Fixed position vectors with the same lookup interface as nn.Embedding."""
+
+    def __init__(self, block_size, n_embd):
+        super().__init__()
+        positions = torch.arange(block_size, dtype=torch.float32).unsqueeze(1)
+        even_dims = torch.arange(0, n_embd, 2, dtype=torch.float32)
+        angles = positions / (10000.0 ** (even_dims / n_embd))
+        pe = torch.empty(block_size, n_embd, dtype=torch.float32)
+        pe[:, 0::2] = angles.sin()
+        pe[:, 1::2] = angles[:, :n_embd // 2].cos()
+        self.register_buffer("pe", pe, persistent=False)
+
+    def forward(self, positions):
+        return self.pe[positions]
+
+
 class GPT(nn.Module):
     def __init__(self, config):
         super().__init__()
         self.config = config
         self.wte = nn.Embedding(config.vocab_size, config.n_embd)
-        self.wpe = nn.Embedding(config.block_size, config.n_embd)
+        if config.position_type == "sinusoidal":
+            self.wpe = SinusoidalPositionEncoding(config.block_size, config.n_embd)
+        else:
+            self.wpe = nn.Embedding(config.block_size, config.n_embd)
         self.drop = nn.Dropout(config.dropout)
         self.blocks = nn.ModuleList([Block(config) for _ in range(config.n_layer)])
         # Post-LN already normalizes the output of the last block.

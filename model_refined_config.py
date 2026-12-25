@@ -1,6 +1,6 @@
-"""Day 1 presets for Problem 3. Example: HW8_EXPERIMENT=C python train.py --module model_refined --out runs/C"""
+"""Problem 3 presets. Example: HW8_EXPERIMENT=H1 python train.py --module model_refined --out runs/H1"""
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 # Each row is (attention heads, LayerNorm placement, dropout).
@@ -15,12 +15,16 @@ DAY1 = {
     "H": (4, "pre",  0.0),
 }
 
+# H1 keeps H's architecture and dropout, changing only the position encoding.
+PRESETS = {name: (*values, "learned") for name, values in DAY1.items()}
+PRESETS["H1"] = (*DAY1["H"], "sinusoidal")
+
 
 def _preset():
     name = os.getenv("HW8_EXPERIMENT", "A").strip().upper()
-    if name not in DAY1:
-        raise ValueError(f"Unknown HW8_EXPERIMENT={name!r}. Choose A through H.")
-    return DAY1[name]
+    if name not in PRESETS:
+        raise ValueError(f"Unknown HW8_EXPERIMENT={name!r}. Choose from {', '.join(PRESETS)}.")
+    return PRESETS[name]
 
 
 @dataclass
@@ -29,15 +33,31 @@ class GPTConfig:
     vocab_size: int = 512
     block_size: int = 128
     n_layer: int = 6
-    n_head: int = field(default_factory=lambda: _preset()[0])
+    n_head: int | None = None
     n_embd: int = 256
-    dropout: float = field(default_factory=lambda: _preset()[2])
-    norm_type: str = field(default_factory=lambda: _preset()[1])
+    dropout: float | None = None
+    norm_type: str | None = None
+    position_type: str | None = None
 
     def __post_init__(self):
+        # Day 1 checkpoints specify all three original fields but omit position_type.
+        position = "learned"
+        if None in (self.n_head, self.norm_type, self.dropout):
+            heads, norm, dropout, position = _preset()
+            if self.n_head is None:
+                self.n_head = heads
+            if self.norm_type is None:
+                self.norm_type = norm
+            if self.dropout is None:
+                self.dropout = dropout
+        if self.position_type is None:
+            self.position_type = position
+
         if min(self.block_size, self.n_layer, self.n_head, self.n_embd) < 1 or self.n_embd % self.n_head:
             raise ValueError("Invalid model dimensions.")
         if not 0 <= self.dropout < 1:
             raise ValueError("dropout must be in [0, 1).")
         if self.norm_type not in ("pre", "post"):
             raise ValueError("norm_type must be 'pre' or 'post'.")
+        if self.position_type not in ("learned", "sinusoidal"):
+            raise ValueError("position_type must be 'learned' or 'sinusoidal'.")
