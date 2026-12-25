@@ -24,6 +24,26 @@ def get_batch(data, batch_size, block_size, device="cpu", generator=None):
     return x, y
 
 
+class RotaryPositionEmbedding(nn.Module):
+    """Rotate adjacent coordinate pairs in each attention head (Su et al., 2021)."""
+
+    def __init__(self, block_size, head_dim):
+        super().__init__()
+        positions = torch.arange(block_size, dtype=torch.float32).unsqueeze(1)
+        even_dims = torch.arange(0, head_dim, 2, dtype=torch.float32)
+        angles = positions / (10000.0 ** (even_dims / head_dim))
+        self.register_buffer("cos", angles.cos(), persistent=False)
+        self.register_buffer("sin", angles.sin(), persistent=False)
+
+    def forward(self, x):
+        # (T, head_dim / 2) broadcasts over the batch and heads.
+        length = x.size(-2)
+        cos = self.cos[:length].to(dtype=x.dtype)
+        sin = self.sin[:length].to(dtype=x.dtype)
+        even, odd = x[..., 0::2], x[..., 1::2]
+        return torch.stack((even * cos - odd * sin, even * sin + odd * cos), dim=-1).flatten(-2)
+
+
 class CausalSelfAttention(nn.Module):
     def __init__(self, config):
         super().__init__()
@@ -31,6 +51,8 @@ class CausalSelfAttention(nn.Module):
         self.n_embd = config.n_embd
         self.head_dim = config.n_embd // config.n_head
         self.block_size = config.block_size
+        self.rope = (RotaryPositionEmbedding(self.block_size, self.head_dim)
+                     if config.position_type == "rope" else None)
         self.c_attn = nn.Linear(config.n_embd, 3 * config.n_embd)
         self.c_proj = nn.Linear(config.n_embd, config.n_embd)
         self.attn_dropout = nn.Dropout(config.dropout)
@@ -49,6 +71,8 @@ class CausalSelfAttention(nn.Module):
         # Each of q, k, v has shape (B, number of heads, T, head size).
         q, k, v = [a.reshape(batch_size, length, self.n_head, self.head_dim)
                    .transpose(1, 2) for a in (q, k, v)]
+        if self.rope is not None:
+            q, k = self.rope(q), self.rope(k)
         # True means the query may attend to the key position.
         mask = self.causal_mask[:, :, :length, :length]
         scores = (q @ k.transpose(-2, -1)) / math.sqrt(self.head_dim)
@@ -130,6 +154,9 @@ class GPT(nn.Module):
         self.wte = nn.Embedding(config.vocab_size, config.n_embd)
         if config.position_type == "learned":
             self.wpe = nn.Embedding(config.block_size, config.n_embd)
+        elif config.position_type == "rope":
+            # Position information enters through Q and K in each attention layer.
+            self.wpe = None
         else:
             # Each sin/cos pair has RMS 1/sqrt(2). Only H1S matches the initial token RMS.
             scale = INIT_STD * math.sqrt(2) if config.position_type == "sinusoidal_scaled" else 1.0
@@ -158,10 +185,11 @@ class GPT(nn.Module):
 
     def forward(self, idx):
         """Predict next-token logits of shape (B, T, V), where V=512."""
-        positions = torch.arange(idx.shape[1], device=idx.device)
-        token_embeddings = self.wte(idx)
-        position_embeddings = self.wpe(positions)
-        x = self.drop(token_embeddings + position_embeddings)
+        x = self.wte(idx)
+        if self.wpe is not None:
+            positions = torch.arange(idx.shape[1], device=idx.device)
+            x = x + self.wpe(positions)
+        x = self.drop(x)
         for block in self.blocks:
             x = block(x)
         return self.lm_head(self.ln_f(x))

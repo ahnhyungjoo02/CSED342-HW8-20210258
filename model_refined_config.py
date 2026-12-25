@@ -19,6 +19,7 @@ DAY1 = {
 PRESETS = {name: (*values, "learned", "gelu") for name, values in DAY1.items()}
 PRESETS["H1"] = (*DAY1["H"], "sinusoidal", "gelu")
 PRESETS["H1S"] = (*DAY1["H"], "sinusoidal_scaled", "gelu")
+PRESETS["H1R"] = (*DAY1["H"], "rope", "gelu")
 PRESETS["H2"] = (*DAY1["H"], "learned", "swiglu")
 
 
@@ -64,7 +65,9 @@ class GPTConfig:
             raise ValueError("dropout must be in [0, 1).")
         if self.norm_type not in ("pre", "post"):
             raise ValueError("norm_type must be 'pre' or 'post'.")
-        if self.position_type not in ("learned", "sinusoidal", "sinusoidal_scaled"):
+        if self.position_type not in ("learned", "sinusoidal", "sinusoidal_scaled", "rope"):
             raise ValueError(f"Unknown position_type={self.position_type!r}.")
+        if self.position_type == "rope" and (self.n_embd // self.n_head) % 2:
+            raise ValueError("RoPE requires an even head dimension.")
         if self.activation not in ("gelu", "swiglu"):
             raise ValueError(f"Unknown activation={self.activation!r}.")
