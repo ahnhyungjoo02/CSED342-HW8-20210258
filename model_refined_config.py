@@ -21,7 +21,7 @@ PRESETS["H1"] = (*DAY1["H"], "sinusoidal", "gelu")
 PRESETS["H1S"] = (*DAY1["H"], "sinusoidal_scaled", "gelu")
 PRESETS["H1R"] = (*DAY1["H"], "rope", "gelu")
 PRESETS["H2"] = (*DAY1["H"], "learned", "swiglu")
-
+PRESETS["H3"] = (*DAY1["H"], "rope", "swiglu")
 
 def _preset():
     name = os.getenv("HW8_EXPERIMENT", "A").strip().upper()
