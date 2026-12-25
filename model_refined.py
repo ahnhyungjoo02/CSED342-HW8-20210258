@@ -112,13 +112,19 @@ class SwiGLU(nn.Module):
         return self.dropout(self.c_proj(gate * value))
 
 
+def _make_norm(config):
+    # Keep epsilon fixed across H3 and H4, including the final normalization.
+    norm = nn.RMSNorm if config.norm_kind == "rmsnorm" else nn.LayerNorm
+    return norm(config.n_embd, eps=1e-5)
+
+
 class Block(nn.Module):
     def __init__(self, config):
         super().__init__()
         self.pre_norm = config.norm_type == "pre"
-        self.ln_1 = nn.LayerNorm(config.n_embd, eps=1e-5)
+        self.ln_1 = _make_norm(config)
         self.attn = CausalSelfAttention(config)
-        self.ln_2 = nn.LayerNorm(config.n_embd, eps=1e-5)
+        self.ln_2 = _make_norm(config)
         self.mlp = SwiGLU(config) if config.activation == "swiglu" else MLP(config)
 
     def forward(self, x):
@@ -164,7 +170,7 @@ class GPT(nn.Module):
         self.drop = nn.Dropout(config.dropout)
         self.blocks = nn.ModuleList([Block(config) for _ in range(config.n_layer)])
         # Post-LN already normalizes the output of the last block.
-        self.ln_f = nn.LayerNorm(config.n_embd, eps=1e-5) if config.norm_type == "pre" else nn.Identity()
+        self.ln_f = _make_norm(config) if config.norm_type == "pre" else nn.Identity()
         # Unembedding: map each embedding to scores for the vocabulary.
         self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)
         self.apply(self._init_weights)
