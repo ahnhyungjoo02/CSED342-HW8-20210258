@@ -1,22 +1,37 @@
 # CSED342 HW8 — Implementing a GPT Language Model
 
 **POSTECH | CSED342 Artificial Intelligence | Fall 2026**  
+**Student:** Hyungju Ahn (20210258)  
 **Instructor:** Prof. Hwanjo Yu  
-**Contact:** Seokho Youn ([kai0920@postech.ac.kr](mailto:kai0920@postech.ac.kr))  
-**Assignment:** [assign8.pdf](assign8.pdf)  
-**Important:** Please note that the assignment deadline is December 26, 2026.  
-**Deadline:** December 26, 2026, 23:59 KST  
-**Submission:** Your public GitHub repository URL **and** final report PDF on PLMS.
+**Assignment:** [assign8.pdf](assign8.pdf)
 
-Implement a small GPT language model based on a decoder-only Transformer. Problems 1 and 2 are worth 100 points in total. Problem 3 is optional and offers up to 20 additional points.
+This project implements a small decoder-only Transformer language model
+using PyTorch and the TinyStories dataset. It also explores architectural
+modifications and training strategies to improve language modeling
+performance under a five-million-parameter constraint.
 
 ## Results
 
-Complete this table after training the baseline model (Problem 2). Include the same table in your report.
+### Baseline Model (Problem 2)
 
 | Model | Validation PPL ↓ | Test PPL ↓ | Parameters |
 | :--- | ---: | ---: | ---: |
 | Baseline (Problem 2) | 8.2168 | 8.0718 | 4,902,400 |
+
+### Final Improved Model (Problem 3)
+
+| Model | Validation PPL ↓ | Parameters |
+| :--- | ---: | ---: |
+| Baseline | 8.2168 | 4,902,400 |
+| **H6 (Final)** | **5.0972** | **4,869,112** |
+
+The final model combines four attention heads, Pre-LN, zero dropout,
+Rotary Position Embedding (RoPE), SwiGLU, and a Warmup-Stable-Decay
+(WSD) learning rate schedule.
+
+Across three random seeds, the final model achieved a **38.39% reduction
+in mean validation perplexity** while using 33,288 fewer parameters
+than the baseline.
 
 **Report:** [Final report PDF](report/final_report.pdf) (create the `report/` directory yourself).
 
