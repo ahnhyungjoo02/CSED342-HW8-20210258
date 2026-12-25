@@ -39,6 +39,7 @@ than the baseline.
 - **Refined implementation:** [model_refined.py](model_refined.py)
 - **Refined model configuration:** [model_refined_config.py](model_refined_config.py)
 - **WSD training configuration:** [wsd.json](configs/wsd.json)
+- **Final improved checkpoint (H6):** [best.pt](runs/day2-H6/best.pt)
 
 ### PPL (Perplexity)
 
