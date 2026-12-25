@@ -23,6 +23,7 @@ PRESETS["H1R"] = (*DAY1["H"], "rope", "gelu", "layernorm")
 PRESETS["H2"] = (*DAY1["H"], "learned", "swiglu", "layernorm")
 PRESETS["H3"] = (*DAY1["H"], "rope", "swiglu", "layernorm")
 PRESETS["H4"] = (*DAY1["H"], "rope", "swiglu", "rmsnorm")
+PRESETS["H5"] = (*DAY1["G"], "rope", "swiglu", "layernorm")
 
 
 def _preset():
