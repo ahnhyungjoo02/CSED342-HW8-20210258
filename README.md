@@ -33,9 +33,12 @@ Across three random seeds, the final model achieved a **38.39% reduction
 in mean validation perplexity** while using 33,288 fewer parameters
 than the baseline.
 
-**Report:** [Final report PDF](report/final_report.pdf) (create the `report/` directory yourself).
-
-**Best checkpoint:** [best.pt](runs/baseline/best.pt)
+- **Final report:** [final_report.pdf](report/final_report.pdf)
+- **Baseline checkpoint:** [best.pt](runs/baseline/best.pt)
+- **Baseline implementation:** [model.py](model.py)
+- **Refined implementation:** [model_refined.py](model_refined.py)
+- **Refined model configuration:** [model_refined_config.py](model_refined_config.py)
+- **WSD training configuration:** [wsd.json](configs/wsd.json)
 
 ### PPL (Perplexity)
 
@@ -61,26 +64,28 @@ If every correct token receives probability 0.5, PPL is 2; if each receives 0.25
 | Problem 3: Further improvements (optional) | +20 |
 | **Maximum including optional work** | **120** |
 
-Problem 3 is optional and assessed qualitatively for up to 20 additional points, as described in Section 4.
-
 ## 1. Setup
 
-Open the [course repository](https://github.com/CSED342-Postech/HW8), click **Use this template**, and create your own public repository named `CSED342-HW8-STUDENT_ID`. Replace `STUDENT_ID` with your student ID and `YOUR_USERNAME` with your GitHub username in the following commands:
+Clone the repository and create a Python environment.
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/CSED342-HW8-STUDENT_ID.git
-cd CSED342-HW8-STUDENT_ID
-```
+git clone https://github.com/ahnhyungjoo02/CSED342-HW8-20210258.git
+cd CSED342-HW8-20210258
 
-Run the remaining commands from your repository root. The prepared TinyStories files and tokenizer are supplied in `data/tinystories_bpe/`. No separate download or preprocessing is needed. Do not change the data or tokenizer.
-
-```bash
 conda create -n hw8 python=3.12 -y
 conda activate hw8
+
 python -m pip install -r requirements.txt
 ```
 
-For the CSE cluster, use `python -m pip install -r requirements-cluster.txt` instead. This specifies the CUDA 11.8 environment. Request a GPU through the cluster before training. 
+For the POSTECH CSE cluster, install the cluster-specific dependencies
+instead.
+
+```bash
+python -m pip install -r requirements-cluster.txt
+```
+
+Request a GPU through Slurm before running GPU training commands.
 
 ### Provided model and data
 
@@ -148,7 +153,7 @@ Keep the optional model within 5M parameters and use the same dataset and evalua
 
 | Method / change (optional) | Validation PPL ↓ | Parameters |
 | :--- | ---: | ---: |
-| A (Problem 2 baseline) · 8 heads, Post-LN, dropout 0.1 | 8.2168 | 4,902,400 |
+| A · Baseline (8 heads, Post-LN, dropout 0.1) | 8.2168 | 4,902,400 |
 | B · 4 heads, Post-LN, dropout 0.1 | 8.1334 | 4,902,400 |
 | C · 8 heads, Pre-LN, dropout 0.1 | 6.8578 | 4,902,912 |
 | D · 8 heads, Post-LN, dropout 0.0 | 7.5180 | 4,902,400 |
@@ -156,21 +161,16 @@ Keep the optional model within 5M parameters and use the same dataset and evalua
 | F · 4 heads, Post-LN, dropout 0.0 | 7.4220 | 4,902,400 |
 | G · 8 heads, Pre-LN, dropout 0.0 | 6.1280 | 4,902,912 |
 | H · 4 heads, Pre-LN, dropout 0.0 | 6.1242 | 4,902,912 |
+| H1 · H + Sinusoidal Positional Encoding | 35.5546 | 4,870,144 |
+| H1S · H + Scaled Sinusoidal Positional Encoding | 5.9432 | 4,870,144 |
+| H1R · H + RoPE | 5.7189 | 4,870,144 |
+| H2 · H + SwiGLU | 5.3890 | 4,901,880 |
+| H3 · H + RoPE + SwiGLU | 5.2837 | 4,869,112 |
+| **H6 · H3 + WSD Learning Rate Schedule (Final)** | **5.0972** | **4,869,112** |
 
-I reused the Problem 2 result for A and trained B–H in one Slurm job (141390). I organized the presets and results into separate commits after the run. Each configuration used seed 2026 and 5,000 steps. Pre-LN includes a final LayerNorm.
-
-To reproduce a row, set `id` to its letter and choose a fresh output directory. Use the Problem 2 commands above for the original baseline.
-
-```bash
-id=H
-out="runs/day1-repro-$id"
-HW8_EXPERIMENT="$id" python train.py --module model_refined --seed 2026 --out "$out" --device auto
-python evaluate.py --module model_refined --checkpoint "$out/best.pt" --split val
-```
-
-H had the lowest validation PPL, a 25.47% reduction from A. Pre-LN and removing dropout each lowered PPL in all four matched comparisons. H beat G by just 0.0038 PPL with one seed, so the advantage of four heads remains uncertain.
-
-Add rows as needed if you attempt this problem; otherwise, you may omit this table. Make a separate, meaningful commit for each improvement or experiment, and push your changes to GitHub as you work.
+All results were obtained using seed 2026 and 5,000 training steps.
+Detailed experimental analysis and multi-seed evaluation are provided
+in the [final report](report/final_report.pdf).
 
 **Evaluation:** Up to 20 additional points will be awarded based on a qualitative assessment of your work, considering the improvement in validation PPL, the variety and depth of the methods attempted, the quality of implementation, and the explanation and analysis of results. A lower PPL alone does not guarantee full credit. Meaningful attempts that do not improve PPL will also be considered.
 
