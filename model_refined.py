@@ -214,6 +214,35 @@ def causal_lm_loss(logits, targets):
     return F.cross_entropy(scores, correct_tokens)
 
 
+def learning_rate(step, settings):
+    """train.py calls this hook before each optimizer update, starting at step 1."""
+    schedule = settings.get("lr_schedule", "cosine")
+    if schedule == "cosine":
+        from train import step_learning_rate
+        return step_learning_rate(step, settings)
+    if schedule != "wsd":
+        raise ValueError(f"Unknown lr_schedule={schedule!r}.")
+
+    # WSD (Hu et al., 2024) with linear decay over the last fraction of training.
+    fraction = settings["decay_fraction"]
+    if not 0 < fraction <= 1:
+        raise ValueError("decay_fraction must be in (0, 1].")
+    total = settings["max_steps"]
+    warmup = min(settings["warmup_steps"], total)
+    peak = settings["learning_rate"]
+    if warmup and step <= warmup:
+        return peak * step / warmup
+
+    # Preserve warmup when a short --steps override leaves little room for decay.
+    stable_end = max(warmup, total - max(1, round(total * fraction)))
+    if step <= stable_end:
+        return peak
+    floor = peak * settings["min_lr_ratio"]
+    if step >= total:
+        return floor
+    return floor + (peak - floor) * (total - step) / (total - stable_end)
+
+
 def train_step(model, optimizer, x, y, grad_clip=1.0):
     """Perform one optimizer update and return the loss as a float."""
     model.train()
