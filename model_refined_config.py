@@ -18,6 +18,7 @@ DAY1 = {
 # H1 keeps H's architecture and dropout, changing only the position encoding.
 PRESETS = {name: (*values, "learned") for name, values in DAY1.items()}
 PRESETS["H1"] = (*DAY1["H"], "sinusoidal")
+PRESETS["H1S"] = (*DAY1["H"], "sinusoidal_scaled")
 
 
 def _preset():
@@ -59,5 +60,5 @@ class GPTConfig:
             raise ValueError("dropout must be in [0, 1).")
         if self.norm_type not in ("pre", "post"):
             raise ValueError("norm_type must be 'pre' or 'post'.")
-        if self.position_type not in ("learned", "sinusoidal"):
-            raise ValueError("position_type must be 'learned' or 'sinusoidal'.")
+        if self.position_type not in ("learned", "sinusoidal", "sinusoidal_scaled"):
+            raise ValueError(f"Unknown position_type={self.position_type!r}.")

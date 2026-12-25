@@ -6,6 +6,9 @@ from torch.nn import functional as F
 from model_refined_config import GPTConfig
 
 
+INIT_STD = 0.02
+
+
 def get_batch(data, batch_size, block_size, device="cpu", generator=None):
     """Prepare input token IDs and their correct next-token IDs.
     Example: input = [12, 300, 87], target = [300, 87, 42].
@@ -89,7 +92,7 @@ class Block(nn.Module):
 class SinusoidalPositionEncoding(nn.Module):
     """Fixed position vectors with the same lookup interface as nn.Embedding."""
 
-    def __init__(self, block_size, n_embd):
+    def __init__(self, block_size, n_embd, scale=1.0):
         super().__init__()
         positions = torch.arange(block_size, dtype=torch.float32).unsqueeze(1)
         even_dims = torch.arange(0, n_embd, 2, dtype=torch.float32)
@@ -97,7 +100,7 @@ class SinusoidalPositionEncoding(nn.Module):
         pe = torch.empty(block_size, n_embd, dtype=torch.float32)
         pe[:, 0::2] = angles.sin()
         pe[:, 1::2] = angles[:, :n_embd // 2].cos()
-        self.register_buffer("pe", pe, persistent=False)
+        self.register_buffer("pe", pe * scale, persistent=False)
 
     def forward(self, positions):
         return self.pe[positions]
@@ -108,10 +111,12 @@ class GPT(nn.Module):
         super().__init__()
         self.config = config
         self.wte = nn.Embedding(config.vocab_size, config.n_embd)
-        if config.position_type == "sinusoidal":
-            self.wpe = SinusoidalPositionEncoding(config.block_size, config.n_embd)
-        else:
+        if config.position_type == "learned":
             self.wpe = nn.Embedding(config.block_size, config.n_embd)
+        else:
+            # Each sin/cos pair has RMS 1/sqrt(2). Only H1S matches the initial token RMS.
+            scale = INIT_STD * math.sqrt(2) if config.position_type == "sinusoidal_scaled" else 1.0
+            self.wpe = SinusoidalPositionEncoding(config.block_size, config.n_embd, scale)
         self.drop = nn.Dropout(config.dropout)
         self.blocks = nn.ModuleList([Block(config) for _ in range(config.n_layer)])
         # Post-LN already normalizes the output of the last block.
@@ -122,12 +127,12 @@ class GPT(nn.Module):
         self.lm_head.weight = self.wte.weight
         for name, parameter in self.named_parameters():
             if name.endswith("c_proj.weight"):
-                nn.init.normal_(parameter, mean=0.0, std=0.02 / math.sqrt(2 * config.n_layer))
+                nn.init.normal_(parameter, mean=0.0, std=INIT_STD / math.sqrt(2 * config.n_layer))
 
     @staticmethod
     def _init_weights(module):
         if isinstance(module, (nn.Linear, nn.Embedding)):
-            nn.init.normal_(module.weight, mean=0.0, std=0.02)
+            nn.init.normal_(module.weight, mean=0.0, std=INIT_STD)
             if isinstance(module, nn.Linear) and module.bias is not None:
                 nn.init.zeros_(module.bias)
         elif isinstance(module, nn.LayerNorm):
